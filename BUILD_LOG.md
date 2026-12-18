@@ -15,3 +15,19 @@
 - `tsc --noEmit` initially scanned a parent directory's `node_modules/@types`; fixed cleanly by pinning `"typeRoots": ["./node_modules/@types"]` in `tsconfig.json`.
 **Tomorrow:**
 - Build the deterministic cost engine (`src/lib/cost-engine.ts`) with strict non-double-counting lever ordering, write 8+ automated tests (`TESTS.md`), implement the Gemini-powered `/api/intake` endpoint with daily spend cap + IP rate limiting (`PROMPTS.md`), and conduct Customer Conversations #1–#2.
+
+## Day 2 — 2026-12-18
+**Hours worked:** 3.5
+**Shipped today:**
+- Implemented the deterministic cost engine (`src/lib/cost-engine.ts`) enforcing strict non-double-counting lever order: Model Downgrade -> Prompt Caching -> Batch Pricing -> Confidence Routing -> Meterline flat 20% committed capacity.
+- Implemented Gemini 2.5 Flash Plain-English intake parser (`src/lib/intake-prompt.ts` + `src/app/api/intake/route.ts`) with strict JSON `responseSchema`, `8.5s` timeout, and graceful manual-form fallback.
+- Added abuse protection (`src/lib/abuse-protection.ts`) with 1,500-char input cap, per-IP hourly rate limits, and a hard <= $5.00/day LLM spend cap.
+- Expanded automated test suite from 2 to 14 passing tests across `tests/cost-engine.test.ts`, `tests/validation.test.ts`, and `tests/abuse-and-prompt.test.ts`.
+- Wrote `PROMPTS.md`, `TESTS.md`, and `ARCHITECTURE.md` (with Mermaid system diagram and 10k/day scaling plan).
+**Learned:**
+- Explicitly testing the cost conservation invariant (`current - sum(levers) === optimised`) caught edge cases early where naive caching or routing on an already-smallest model would inflate projected savings.
+- Putting the exact `modelId` enum inside both the Gemini `responseSchema` and our server-side validator eliminates hallucinated legacy model IDs like `gpt-4o`.
+**Stuck on:**
+- Needed to verify whether Next.js 16 CI runs cleanly without `.next/` present; confirmed earlier fix (`npx next typegen` in `.github/workflows/ci.yml`) keeps `tsc --noEmit` green on clean runners.
+**Tomorrow:**
+- Build the full UI flow: landing/intake page (`LANDING_COPY.md`), editable review screen with "Inferred" badges, `localStorage` persistence, and the screenshot-worthy results page with lever chart, top-3 options table, and conditional `>$1,000/mo` vs `<$50/mo` CTAs. Complete Customer Conversations #1–#3.
