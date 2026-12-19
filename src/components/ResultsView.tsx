@@ -493,12 +493,25 @@ export function ResultsView({
             >
               <p>{submitMessage}</p>
               {shareUrl && (
-                <p className="mt-1 font-mono text-xs">
-                  Share URL:{" "}
-                  <a href={shareUrl} className="underline">
-                    {shareUrl}
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <a
+                    href={shareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-xs font-semibold underline"
+                  >
+                    Open Public Report ({shareUrl})
                   </a>
-                </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                    }}
+                    className="rounded-md border border-emerald-700 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                  >
+                    Copy link
+                  </button>
+                </div>
               )}
             </div>
           )}

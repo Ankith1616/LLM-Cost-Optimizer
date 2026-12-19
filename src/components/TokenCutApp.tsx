@@ -17,6 +17,21 @@ const STORAGE_KEY = "tokencut.workload.v1";
 const SAMPLE_PROMPT =
   "We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets.";
 
+const PRESET_PROMPTS: Array<{ label: string; text: string }> = [
+  {
+    label: "Support bot + nightly tagger",
+    text: SAMPLE_PROMPT,
+  },
+  {
+    label: "High-spend enterprise RAG",
+    text: "We process 180k customer RAG queries per month on Claude Opus with 6k input tokens, 500 output tokens, and a shared 3k-token knowledge prefix.",
+  },
+  {
+    label: "Already-lean small stack",
+    text: "We classify 100k support emails a month on Llama 3.2 3B Instruct via Together AI (~500 input tokens, 60 output tokens, cheapest that works).",
+  },
+];
+
 const DEFAULT_WORKLOAD: WorkloadLineInput[] = [
   {
     id: "sample-support",
@@ -210,6 +225,21 @@ export function TokenCutApp() {
         </div>
 
         <form onSubmit={handlePlainEnglishSubmit} className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-slate-600">
+              Try an example:
+            </span>
+            {PRESET_PROMPTS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setPlainText(preset.text)}
+                className="rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
           <div>
             <label htmlFor="plain-english-input" className="sr-only">
               Describe your LLM workloads
