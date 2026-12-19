@@ -90,6 +90,7 @@ export interface IntakeFallbackResponse {
   fallbackToManual: true;
   reason: "rate_limited" | "daily_cap_reached" | "invalid_input" | "llm_unavailable" | "timeout" | "schema_error";
   message: string;
+  debugDetail?: string;
 }
 
 export interface ModelOptionSummary {

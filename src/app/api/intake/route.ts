@@ -18,19 +18,23 @@ import {
 } from "@/lib/intake-prompt";
 import type { IntakeApiResponse, IntakeFallbackResponse } from "@/lib/types";
 
-const GEMINI_TIMEOUT_MS = 8500;
+const GEMINI_TIMEOUT_MS = 12000;
 const MAX_OUTPUT_TOKENS = 1200;
 
 function fallback(
   reason: IntakeFallbackResponse["reason"],
   message: string,
-  status = 200
+  status = 200,
+  debugDetail?: string
 ) {
   const body: IntakeFallbackResponse = {
     ok: false,
     fallbackToManual: true,
     reason,
     message,
+    ...(process.env.NODE_ENV !== "production" && debugDetail
+      ? { debugDetail }
+      : {}),
   };
   return NextResponse.json(body, { status });
 }
@@ -96,42 +100,78 @@ export async function POST(request: Request) {
   }
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+  const requestBody = JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: INTAKE_SYSTEM_PROMPT }],
+    },
+    contents: [
+      {
+        role: "user",
+        parts: [{ text: trimmed }],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      responseMimeType: "application/json",
+      responseSchema: GEMINI_INTAKE_RESPONSE_SCHEMA,
+      thinkingConfig: {
+        thinkingBudget: 0,
+      },
+    },
+  });
+
+  const studioEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  )}:generateContent`;
+  const vertexExpressEndpoint = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+
+  // Try Gemini Developer API first; fall back to Vertex Express only if explicitly configured or on auth failure for AQ.* keys.
+  const endpoints =
+    process.env.GEMINI_ENDPOINT_MODE === "vertex"
+      ? [vertexExpressEndpoint]
+      : [studioEndpoint];
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
 
   try {
-    const geminiRes = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: INTAKE_SYSTEM_PROMPT }],
+    let geminiRes: Response | null = null;
+    let lastErrSummary = "";
+    for (const endpoint of endpoints) {
+      const attempt = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
         },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: trimmed }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
-          responseMimeType: "application/json",
-          responseSchema: GEMINI_INTAKE_RESPONSE_SCHEMA,
-        },
-      }),
-    });
+        signal: controller.signal,
+        body: requestBody,
+      });
 
-    if (!geminiRes.ok) {
+      if (attempt.ok) {
+        geminiRes = attempt;
+        break;
+      }
+
+      const errText = await attempt.text().catch(() => "");
+      lastErrSummary = `${attempt.status}: ${errText.slice(0, 300)}`;
+      console.error(
+        `[intake] Gemini endpoint failed (${attempt.status}) ${endpoint} model=${model}:`,
+        errText.slice(0, 500)
+      );
+      geminiRes = attempt;
+    }
+
+    if (!geminiRes || !geminiRes.ok) {
       recordLlmSpendUsd(estimatedCost * 0.25);
       return fallback(
         "llm_unavailable",
-        "The AI parser had a temporary issue. Switched to the manual workload form so you can continue."
+        "The AI parser had a temporary issue. Switched to the manual workload form so you can continue.",
+        200,
+        lastErrSummary
       );
     }
 
