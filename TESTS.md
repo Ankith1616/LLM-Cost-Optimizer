@@ -16,7 +16,7 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs `npx next typegen`, `npm run
 
 ---
 
-## Test Inventory (14 Tests Total)
+## Test Inventory (16 Tests Total)
 
 ### 1. `tests/cost-engine.test.ts` (7 tests)
 1. **`computes exact baseline monthly cost from published per-token rates`**
@@ -51,3 +51,9 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs `npx next typegen`, `npm run
     Verifies `canSpendLlmBudget` blocks further Gemini calls once daily spend approaches `HARD_MAX_DAILY_LLM_USD` ($5.00).
 14. **`blocks requests once per-IP hourly rate limit is exceeded`**
     Verifies `checkRateLimit` enforces sliding-window IP throttling and returns `retryAfterSeconds`.
+
+### 4. `tests/report-store.test.ts` (2 tests)
+15. **`strips email, companyName, and role from public reports`**
+    Verifies `saveReportAndLead` + `getPublicReportById` returns workload volumes and savings while completely excluding PII (`email`, `companyName`, `spendBand`).
+16. **`returns null for unknown report IDs`**
+    Verifies unknown public report IDs return `null` cleanly so `/r/[id]` renders a 404 page.

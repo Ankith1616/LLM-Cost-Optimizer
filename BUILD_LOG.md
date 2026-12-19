@@ -31,3 +31,18 @@
 - Needed to verify whether Next.js 16 CI runs cleanly without `.next/` present; confirmed earlier fix (`npx next typegen` in `.github/workflows/ci.yml`) keeps `tsc --noEmit` green on clean runners.
 **Tomorrow:**
 - Build the full UI flow: landing/intake page (`LANDING_COPY.md`), editable review screen with "Inferred" badges, `localStorage` persistence, and the screenshot-worthy results page with lever chart, top-3 options table, and conditional `>$1,000/mo` vs `<$50/mo` CTAs. Complete Customer Conversations #1–#3.
+
+## Day 3 — 2026-12-19
+**Hours worked:** 3.5
+**Shipped today:**
+- Fixed `/api/intake` latency and auth routing for Gemini Developer API keys (`thinkingBudget: 0`, `12s` timeout, direct `generativelanguage.googleapis.com` call).
+- Built the complete interactive UI: landing hero + FAQ + mocked social proof (`src/app/page.tsx`, `LANDING_COPY.md`), plain-English intake with example presets (`src/components/TokenCutApp.tsx`), multi-line review editor with `Inferred` badges and `useSyncExternalStore` localStorage persistence (`src/components/WorkloadEditor.tsx`), and results view with lever chart, Top 3 comparison tables, and `>$1,000/mo` vs `<$50/mo` CTAs (`src/components/ResultsView.tsx`).
+- Implemented lead capture & shareable reports (`src/lib/report-store.ts`, `src/lib/email.ts`, `src/app/api/leads/route.ts`), PII-stripped public report pages (`src/app/r/[id]/page.tsx`), and dynamic 1200x630 Open Graph PNG cards via `next/og` (`src/app/api/og/[id]/route.tsx`).
+- Added 2 PII-stripping report-store tests in `tests/report-store.test.ts` (16 total passing tests) and updated `TESTS.md`.
+**Learned:**
+- React 19's `react-hooks/set-state-in-effect` rule forbids hydrating `localStorage` via `useEffect` + `setState`; `useSyncExternalStore` gives clean SSR-safe persistence with zero cascading renders.
+- `gemini-2.5-flash` defaults to internal thinking tokens that add ~6–8s latency on JSON extraction; setting `thinkingBudget: 0` cuts intake response times to ~1–2s.
+**Stuck on:**
+- `next/font/google` failed offline builds inside restricted environments; switching to system sans/mono font stacks fixed offline builds and removed render-blocking font requests.
+**Tomorrow:**
+- Connect Neon Postgres (`DATABASE_URL`) and Resend (`RESEND_API_KEY`) for live persistence & email delivery, deploy to Vercel, write `GTM.md`, `UNIT_ECONOMICS.md`, and `METRICS.md`, and document the 3 real conversations in `CUSTOMER_CONVERSATIONS.md`.
