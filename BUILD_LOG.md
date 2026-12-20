@@ -46,3 +46,17 @@
 - `next/font/google` failed offline builds inside restricted environments; switching to system sans/mono font stacks fixed offline builds and removed render-blocking font requests.
 **Tomorrow:**
 - Connect Neon Postgres (`DATABASE_URL`) and Resend (`RESEND_API_KEY`) for live persistence & email delivery, deploy to Vercel, write `GTM.md`, `UNIT_ECONOMICS.md`, and `METRICS.md`, and document the 3 real conversations in `CUSTOMER_CONVERSATIONS.md`.
+
+## Day 4 — 2026-12-20
+**Hours worked:** 3.0
+**Shipped today:**
+- Added a zero-dependency Neon Postgres SQL-over-HTTP client (`src/lib/neon-sql.ts`) with automatic table/index initialization (`tokencut_reports`, `tokencut_leads`, `tokencut_daily_spend`, `tokencut_rate_limits`).
+- Upgraded `src/lib/report-store.ts` and `src/lib/abuse-protection.ts` (and wired `/api/intake` + `/api/leads`) so reports, leads, per-IP hourly rate limits, and the hard <= $5.00/day LLM spend cap persist in Neon Postgres whenever `DATABASE_URL` is configured, while falling back cleanly in local/CI environments.
+- Wrote the core entrepreneurial strategy deliverables within strict word budgets: `GTM.md` (486 words), `UNIT_ECONOMICS.md` (529 words), and `METRICS.md` (378 words).
+**Learned:**
+- Neon's proxy accepts `POST https://<host>/sql` with `Neon-Connection-String` over standard `fetch`, keeping the runtime dependency footprint near zero for faster cold starts and smaller serverless bundles.
+- Writing unit economics backwards from $1M ARR forces realistic funnel math: at $4,992/yr net Meterline margin per mid-size customer, we need ~3,260 audits/month at a 0.34% end-to-end conversion rate unless we layer in higher-ACV enterprise accounts.
+**Stuck on:**
+- `DATABASE_URL`, `RESEND_API_KEY`, and live Vercel deployment secrets are not provisioned in `.env.local` yet, and `CUSTOMER_CONVERSATIONS.md` awaits notes from the 3 live developer/founder interviews.
+**Tomorrow:**
+- Provision Neon + Resend keys, deploy to Vercel, record 3+ screenshots and demo video, run Lighthouse Mobile audit (target Perf >= 85, A11y >= 90, BP >= 90), and finalize `CUSTOMER_CONVERSATIONS.md`, `README.md`, and `RETRO.md`.
