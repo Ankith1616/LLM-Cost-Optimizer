@@ -1,3 +1,5 @@
+import { ensureNeonSchema, getDatabaseUrl, neonQuery } from "./neon-sql";
+
 export const MAX_INTAKE_CHARS = 1500;
 export const HARD_MAX_DAILY_LLM_USD = 5.0;
 export const DEFAULT_DAILY_LLM_USD = 4.5;
@@ -67,6 +69,53 @@ export function checkRateLimit(
   };
 }
 
+export async function checkRateLimitPersistent(
+  bucketKey: string,
+  maxRequests: number,
+  nowMs = Date.now()
+): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  if (!getDatabaseUrl()) {
+    return checkRateLimit(bucketKey, maxRequests, nowMs);
+  }
+
+  try {
+    await ensureNeonSchema();
+    const windowStart = nowMs - RATE_LIMIT_WINDOW_MS;
+    await neonQuery(
+      `DELETE FROM tokencut_rate_limits WHERE bucket_key = $1 AND hit_at_ms <= $2`,
+      [bucketKey, windowStart]
+    );
+    const existing = await neonQuery<{ hit_at_ms: string | number }>(
+      `SELECT hit_at_ms FROM tokencut_rate_limits
+       WHERE bucket_key = $1 AND hit_at_ms > $2
+       ORDER BY hit_at_ms ASC`,
+      [bucketKey, windowStart]
+    );
+
+    if (existing.rows.length >= maxRequests) {
+      const oldest = Number(existing.rows[0]?.hit_at_ms ?? nowMs);
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - nowMs) / 1000)
+      );
+      return { allowed: false, remaining: 0, retryAfterSeconds };
+    }
+
+    await neonQuery(
+      `INSERT INTO tokencut_rate_limits (bucket_key, hit_at_ms) VALUES ($1, $2)`,
+      [bucketKey, nowMs]
+    );
+    return {
+      allowed: true,
+      remaining: Math.max(0, maxRequests - (existing.rows.length + 1)),
+      retryAfterSeconds: 0,
+    };
+  } catch (err) {
+    console.error("[abuse] Postgres rate-limit fallback to memory:", err);
+    return checkRateLimit(bucketKey, maxRequests, nowMs);
+  }
+}
+
 export function estimateIntakeCostUsd(
   inputChars: number,
   maxOutputTokens = 1200
@@ -114,6 +163,66 @@ export function recordLlmSpendUsd(
   const next = getDailySpendUsd(dateKey) + Math.max(0, actualCostUsd);
   dailySpendByDate.set(dateKey, next);
   return next;
+}
+
+export async function canSpendLlmBudgetPersistent(
+  estimatedCostUsd: number,
+  dateKey = getUtcDateKey()
+): Promise<{
+  allowed: boolean;
+  spentUsd: number;
+  limitUsd: number;
+  remainingUsd: number;
+}> {
+  if (!getDatabaseUrl()) {
+    return canSpendLlmBudget(estimatedCostUsd, dateKey);
+  }
+
+  try {
+    await ensureNeonSchema();
+    const res = await neonQuery<{ spent_usd: number | string }>(
+      `SELECT spent_usd FROM tokencut_daily_spend WHERE utc_date = $1 LIMIT 1`,
+      [dateKey]
+    );
+    const limitUsd = getDailyBudgetLimitUsd();
+    const spentUsd = Number(res.rows[0]?.spent_usd ?? 0);
+    const remainingUsd = Math.max(0, limitUsd - spentUsd);
+    return {
+      allowed: spentUsd + estimatedCostUsd <= limitUsd,
+      spentUsd,
+      limitUsd,
+      remainingUsd,
+    };
+  } catch (err) {
+    console.error("[abuse] Postgres daily-spend read fallback:", err);
+    return canSpendLlmBudget(estimatedCostUsd, dateKey);
+  }
+}
+
+export async function recordLlmSpendPersistent(
+  actualCostUsd: number,
+  dateKey = getUtcDateKey()
+): Promise<number> {
+  if (!getDatabaseUrl()) {
+    return recordLlmSpendUsd(actualCostUsd, dateKey);
+  }
+
+  try {
+    await ensureNeonSchema();
+    const safeCost = Math.max(0, actualCostUsd);
+    const res = await neonQuery<{ spent_usd: number | string }>(
+      `INSERT INTO tokencut_daily_spend (utc_date, spent_usd)
+       VALUES ($1, $2)
+       ON CONFLICT (utc_date)
+       DO UPDATE SET spent_usd = tokencut_daily_spend.spent_usd + EXCLUDED.spent_usd
+       RETURNING spent_usd`,
+      [dateKey, safeCost]
+    );
+    return Number(res.rows[0]?.spent_usd ?? safeCost);
+  } catch (err) {
+    console.error("[abuse] Postgres daily-spend write fallback:", err);
+    return recordLlmSpendUsd(actualCostUsd, dateKey);
+  }
 }
 
 /** Test-only helper to isolate in-memory rate-limit and spend counters. */

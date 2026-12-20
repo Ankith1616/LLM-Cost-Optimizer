@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import {
-  canSpendLlmBudget,
-  checkRateLimit,
+  canSpendLlmBudgetPersistent,
+  checkRateLimitPersistent,
   computeActualGeminiCostUsd,
   estimateIntakeCostUsd,
   getClientIp,
   getDailyBudgetLimitUsd,
-  getDailySpendUsd,
   INTAKE_RATE_LIMIT_MAX,
   MAX_INTAKE_CHARS,
-  recordLlmSpendUsd,
+  recordLlmSpendPersistent,
 } from "@/lib/abuse-protection";
 import {
   GEMINI_INTAKE_RESPONSE_SCHEMA,
@@ -72,7 +71,7 @@ export async function POST(request: Request) {
   }
 
   const ip = getClientIp(request.headers);
-  const rate = checkRateLimit(`intake:${ip}`, INTAKE_RATE_LIMIT_MAX);
+  const rate = await checkRateLimitPersistent(`intake:${ip}`, INTAKE_RATE_LIMIT_MAX);
   if (!rate.allowed) {
     return fallback(
       "rate_limited",
@@ -82,7 +81,7 @@ export async function POST(request: Request) {
   }
 
   const estimatedCost = estimateIntakeCostUsd(trimmed.length, MAX_OUTPUT_TOKENS);
-  const budget = canSpendLlmBudget(estimatedCost);
+  const budget = await canSpendLlmBudgetPersistent(estimatedCost);
   if (!budget.allowed) {
     return fallback(
       "daily_cap_reached",
@@ -166,7 +165,7 @@ export async function POST(request: Request) {
     }
 
     if (!geminiRes || !geminiRes.ok) {
-      recordLlmSpendUsd(estimatedCost * 0.25);
+      await recordLlmSpendPersistent(estimatedCost * 0.25);
       return fallback(
         "llm_unavailable",
         "The AI parser had a temporary issue. Switched to the manual workload form so you can continue.",
@@ -185,7 +184,9 @@ export async function POST(request: Request) {
 
     const promptTokens = geminiJson.usageMetadata?.promptTokenCount ?? 1100;
     const outputTokens = geminiJson.usageMetadata?.candidatesTokenCount ?? 500;
-    recordLlmSpendUsd(computeActualGeminiCostUsd(promptTokens, outputTokens));
+    const newTotalSpend = await recordLlmSpendPersistent(
+      computeActualGeminiCostUsd(promptTokens, outputTokens)
+    );
 
     const rawText =
       geminiJson.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
@@ -200,7 +201,7 @@ export async function POST(request: Request) {
 
     const remainingDailyBudgetUsd = Math.max(
       0,
-      Number((getDailyBudgetLimitUsd() - getDailySpendUsd()).toFixed(4))
+      Number((getDailyBudgetLimitUsd() - newTotalSpend).toFixed(4))
     );
 
     const response: IntakeApiResponse = {
@@ -212,7 +213,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(response, { status: 200 });
   } catch (error) {
-    recordLlmSpendUsd(estimatedCost * 0.25);
+    await recordLlmSpendPersistent(estimatedCost * 0.25);
     const isTimeout =
       error instanceof Error && error.name === "AbortError";
     return fallback(

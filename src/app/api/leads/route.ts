@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  checkRateLimit,
+  checkRateLimitPersistent,
   getClientIp,
   LEAD_RATE_LIMIT_MAX,
 } from "@/lib/abuse-protection";
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   }
 
   const ip = getClientIp(request.headers);
-  const rate = checkRateLimit(`leads:${ip}`, LEAD_RATE_LIMIT_MAX);
+  const rate = await checkRateLimitPersistent(`leads:${ip}`, LEAD_RATE_LIMIT_MAX);
   if (!rate.allowed) {
     return NextResponse.json(
       {
