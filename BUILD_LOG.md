@@ -60,3 +60,15 @@
 - `DATABASE_URL`, `RESEND_API_KEY`, and live Vercel deployment secrets are not provisioned in `.env.local` yet, and `CUSTOMER_CONVERSATIONS.md` awaits notes from the 3 live developer/founder interviews.
 **Tomorrow:**
 - Provision Neon + Resend keys, deploy to Vercel, record 3+ screenshots and demo video, run Lighthouse Mobile audit (target Perf >= 85, A11y >= 90, BP >= 90), and finalize `CUSTOMER_CONVERSATIONS.md`, `README.md`, and `RETRO.md`.
+
+## Day 5 — 2026-12-21
+**Hours worked:** 2.5
+**Shipped today:**
+- Linked Neon project `sweet-breeze-61315058` (org `org-dry-art-68503797`), generated `neon.ts` (`@neon/config`), pulled live database credentials into `.env.local`, and verified live schema creation (`tokencut_reports`, `tokencut_leads`, `tokencut_daily_spend`, `tokencut_rate_limits`).
+- Wrote `RETRO.md` (all 5 answers verified within 150–400 words each) and `README.md` (Quick Start, env vars, and 5 architectural/product trade-offs in Decisions).
+**Learned:**
+- Neon CLI skills require Node.js `>= 22.20.0` (local environment is `22.19.0`), while Neon MCP, project linking, and SQL-over-HTTP table initialization work cleanly on `22.19.0`.
+**Stuck on:**
+- `CUSTOMER_CONVERSATIONS.md` (3 real 10–15 minute interviews with LLM API buyers), live Vercel deployment URL, Lighthouse Mobile scores, screenshots, and demo video link still need to be completed before final submission.
+**Tomorrow:**
+- Complete the 3 real user conversations and write `CUSTOMER_CONVERSATIONS.md`, deploy live to Vercel with Resend/Neon/Gemini env vars, run Lighthouse Mobile verification, capture screenshots + demo video for `README.md`, and submit before 11:59 PM IST.

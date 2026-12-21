@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TokenCut by Meterline
 
-## Getting Started
+**TokenCut** is a free, no-login LLM API cost auditor built for engineering leads and founders at teams spending \$1,000–\$40,000+/month on model APIs. Visitors describe their workloads in plain English (or enter them manually), review inferred fields, and get a deterministic breakdown of savings across model downgrades, prompt caching, 24h batch pricing, confidence routing, and Meterline's 20% committed-capacity discount—complete with a PII-stripped public share URL and dynamic Open Graph card.
 
-First, run the development server:
+**Live URL:** `[TODO: Add live Vercel deployment URL after deploy]`  
+**Demo Video:** `[TODO: Add Loom / unlisted video URL]`
 
+## Screenshots
+- `[TODO: Add screenshot 1 — Landing & Plain-English Intake]`
+- `[TODO: Add screenshot 2 — Review & Edit Form with Inferred Badges]`
+- `[TODO: Add screenshot 3 — Results Breakdown, Lever Chart & Top 3 Options]`
+
+---
+
+## Quick Start
+
+### 1. Prerequisites
+- Node.js `>= 20.9` (developed on Node `22.19`)
+- A Google Gemini API key (`GEMINI_API_KEY`) for optional Plain-English intake
+- Optional for persistence & transactional email: Neon Postgres (`DATABASE_URL`) and Resend (`RESEND_API_KEY`)
+
+### 2. Install & Run Locally
 ```bash
+npm install
+cp .env.example .env.local
+# Add GEMINI_API_KEY (and optionally DATABASE_URL, RESEND_API_KEY) to .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Open `http://localhost:3000`. Even with `GEMINI_API_KEY` omitted or `AI_INTAKE_ENABLED=false`, the manual multi-line workload form and deterministic cost engine work end-to-end.
+
+### 3. Verify Locally
+```bash
+npx next typegen
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 4. Deploy to Vercel
+1. Import this repository into Vercel (`Next.js` framework preset).
+2. Add the environment variables below in Vercel Project Settings.
+3. Deploy `main` and set `NEXT_PUBLIC_APP_URL` to your `https://<app>.vercel.app` domain so email links and Open Graph tags resolve to your live host.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment Variables
+| Variable | Required | Description |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | Optional (for AI intake) | Gemini Developer API key used by `POST /api/intake`. Falls back to manual form if missing. |
+| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash`. |
+| `DATABASE_URL` | Recommended | Neon Postgres connection string (`postgresql://...`) for reports, leads, rate limits, and daily spend tracking. |
+| `RESEND_API_KEY` | Optional | Resend API key for sending transactional report links on `POST /api/leads`. |
+| `RESEND_FROM_EMAIL` | Optional | Sender address for Resend (defaults to `onboarding@resend.dev`). |
+| `NEXT_PUBLIC_APP_URL` | Recommended | Canonical production base URL used in emails and share links. |
+| `DAILY_LLM_BUDGET_USD` | Optional | Daily spend cap in USD (clamped strictly `<= 5.00`, defaults to `4.50`). |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## Decisions (5 Key Trade-Offs)
 
-To learn more about Next.js, take a look at the following resources:
+1. **Deterministic Cost Engine, AI Strictly for Plain-English Intake (`src/lib/cost-engine.ts` vs `src/app/api/intake/route.ts`)**  
+   Engineers distrust black-box LLM math when auditing real cloud bills. Restricting Gemini strictly to structured field extraction—and forcing a human Review & Edit gate with `"Inferred"` badges before running deterministic TypeScript math—keeps every dollar traceable to `PRICING_SOURCES.md` and prevents hallucinated savings.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2. **Strict Sequential Lever Ordering to Eliminate Double-Counting**  
+   Applying prompt caching and batch discounts to a flagship model you just recommended replacing inflates projected savings. TokenCut applies levers sequentially (**Downgrade -> Prompt Caching -> Batch Pricing -> Confidence Routing -> Meterline +20%**) and validates the conservation invariant (`current - sum(levers) === optimised`) in automated tests.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. **Zero-Dependency Runtime Validation, Neon HTTP SQL, and System Fonts**  
+   Instead of bundling Zod, heavy charting libraries, or Google Fonts network calls, we wrote a lightweight strict validator (`src/lib/validation.ts`), inline SVG/CSS progress charts (`src/components/LeverChart.tsx`), and direct `fetch()` calls to Neon's `/sql` HTTPS proxy (`src/lib/neon-sql.ts`). This minimizes cold-start latency, passes offline builds, and protects mobile Lighthouse performance.
 
-## Deploy on Vercel
+4. **Conservative Pricing Assumptions for DeepSeek V4 & Together AI**  
+   DeepSeek consolidated its V4 API to two endpoints (`deepseek-v4-pro` and `deepseek-flash`) with a 50% off-peak UTC discount, while Together AI offers best-effort serverless prefix caching without an SLA and forbids stacking batch + caching. Rather than inventing fake third tiers or unguaranteed cache hits, we modeled DeepSeek's off-peak tier explicitly and excluded Together AI caching.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+5. **PII Stripping at the Storage Boundary (`PublicReport` vs `StoredLeadRecord`)**  
+   Public share links (`/r/[id]`) and dynamic Open Graph PNG cards (`/api/og/[id]`) read from `tokencut_reports`, which never stores `email`, `companyName`, `role`, or `spendBand`. Even if a user shares their link on Hacker News or X, zero personal or company identifiers can leak.
