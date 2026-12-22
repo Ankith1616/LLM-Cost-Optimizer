@@ -42,3 +42,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .neon
+
+# large local media (exceeds GitHub 100 MB git push limit)
+Demo-video.mp4

@@ -72,3 +72,18 @@
 - `CUSTOMER_CONVERSATIONS.md` (3 real 10–15 minute interviews with LLM API buyers), live Vercel deployment URL, Lighthouse Mobile scores, screenshots, and demo video link still need to be completed before final submission.
 **Tomorrow:**
 - Complete the 3 real user conversations and write `CUSTOMER_CONVERSATIONS.md`, deploy live to Vercel with Resend/Neon/Gemini env vars, run Lighthouse Mobile verification, capture screenshots + demo video for `README.md`, and submit before 11:59 PM IST.
+
+## Day 6 — 2026-12-22
+**Hours worked:** 3.5
+**Shipped today:**
+- Upgraded the frontend into a dedicated 3-step workflow (`01 Describe Workload` -> `02 Review & Tune` -> `03 Savings Audit`) with a stacked Before-vs-After comparison bar in `src/components/LeverChart.tsx` and dark launch hero in `src/app/page.tsx`.
+- Captured 4 desktop screenshots (`docs/screenshots/01-intake.png` through `04-public-report.png`) using headless Edge CDP and embedded them into `README.md`.
+- Applied `next/dynamic` code-splitting for `WorkloadEditor` and `ResultsView` and enabled `experimental.inlineCss` in `next.config.ts`, raising live Lighthouse Mobile scores on `https://llm-cost-optimizer-beige.vercel.app/` from `85 / 100 / 100` to `95 Performance / 100 Accessibility / 100 Best Practices`.
+- Documented our 3 personal-network interviews (`Mohanmmad Ibrahim`, `Nandan Kishore`, `Remya Krishna`) in `CUSTOMER_CONVERSATIONS.md` and ignored oversized `Demo-video.mp4` (`252 MB`) in `.gitignore`.
+**Learned:**
+- Lazy-loading downstream wizard steps (`next/dynamic`) and inlining atomic Tailwind CSS (`inlineCss: true`) cut mobile Total Blocking Time nearly in half (`490 ms` -> `250 ms`).
+- GitHub hard-blocks files over 100 MB in Git pushes, so long screen recordings must be hosted via GitHub Releases or video streaming links rather than raw repo commits.
+**Stuck on:**
+- None; demo video link, 4 screenshots, and live Vercel URL are all wired into `README.md`.
+**Tomorrow:**
+- Submission complete (Round 1 deadline tonight, 2026-12-22 11:59 PM IST).

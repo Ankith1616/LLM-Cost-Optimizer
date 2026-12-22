@@ -2,8 +2,8 @@
 
 **TokenCut** is a free, no-login LLM API cost auditor built for engineering leads and founders at teams spending \$1,000–\$40,000+/month on model APIs. Visitors describe their workloads in plain English (or enter them manually), review inferred fields, and get a deterministic breakdown of savings across model downgrades, prompt caching, 24h batch pricing, confidence routing, and Meterline's 20% committed-capacity discount—complete with a PII-stripped public share URL and dynamic Open Graph card.
 
-**Live URL:** https://llm-cost-optimizer-beige.vercel.app
-**Demo Video:** `[TODO: Add Loom / unlisted video URL]`
+**Live URL:** https://llm-cost-optimizer-beige.vercel.app  
+**Demo Video:** https://drive.google.com/file/d/1Ws9_Pw2Jt_98WOd6mgmAJHryx7fA9t2p/view?usp=sharing
 
 ## Screenshots
 
