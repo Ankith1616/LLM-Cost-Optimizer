@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { analyzeWorkload } from "@/lib/cost-engine";
 import { MAX_INTAKE_CHARS } from "@/lib/abuse-protection";
@@ -9,8 +10,28 @@ import type {
   IntakeFallbackResponse,
   WorkloadLineInput,
 } from "@/lib/types";
-import { WorkloadEditor } from "./WorkloadEditor";
-import { ResultsView } from "./ResultsView";
+
+const WorkloadEditor = dynamic(
+  () => import("./WorkloadEditor").then((m) => m.WorkloadEditor),
+  {
+    loading: () => (
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        Loading workload editor...
+      </div>
+    ),
+  }
+);
+
+const ResultsView = dynamic(
+  () => import("./ResultsView").then((m) => m.ResultsView),
+  {
+    loading: () => (
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        Calculating cost breakdown...
+      </div>
+    ),
+  }
+);
 
 const STORAGE_KEY = "tokencut.workload.v1";
 
@@ -144,7 +165,10 @@ export function TokenCutApp() {
     text: string;
   } | null>(null);
 
-  const summary = useMemo(() => analyzeWorkload(lines), [lines]);
+  const summary = useMemo(
+    () => (step === "intake" ? null : analyzeWorkload(lines)),
+    [lines, step]
+  );
   const totalRequests = useMemo(
     () => lines.reduce((sum, l) => sum + l.requestsPerMonth, 0),
     [lines]
@@ -402,7 +426,11 @@ export function TokenCutApp() {
               <span>
                 Current list estimate:{" "}
                 <strong className="font-mono text-slate-900">
-                  ${Math.round(summary.totalCurrentMonthlyCost).toLocaleString("en-US")}/mo
+                  $
+                  {Math.round(
+                    summary?.totalCurrentMonthlyCost ?? 0
+                  ).toLocaleString("en-US")}
+                  /mo
                 </strong>
               </span>
             </div>
@@ -447,7 +475,7 @@ export function TokenCutApp() {
       )}
 
       {/* Step 3: Results */}
-      {step === "results" && (
+      {step === "results" && summary && (
         <ResultsView
           summary={summary}
           workload={lines}
