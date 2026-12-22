@@ -17,17 +17,24 @@ const STORAGE_KEY = "tokencut.workload.v1";
 const SAMPLE_PROMPT =
   "We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets.";
 
-const PRESET_PROMPTS: Array<{ label: string; text: string }> = [
+const PRESET_PROMPTS: Array<{
+  label: string;
+  tag: string;
+  text: string;
+}> = [
   {
     label: "Support bot + nightly tagger",
+    tag: "Mixed stack",
     text: SAMPLE_PROMPT,
   },
   {
     label: "High-spend enterprise RAG",
+    tag: ">$1k/mo savings",
     text: "We process 180k customer RAG queries per month on Claude Opus with 6k input tokens, 500 output tokens, and a shared 3k-token knowledge prefix.",
   },
   {
     label: "Already-lean small stack",
+    tag: "<$50/mo check",
     text: "We classify 100k support emails a month on Llama 3.2 3B Instruct via Together AI (~500 input tokens, 60 output tokens, cheapest that works).",
   },
 ];
@@ -98,6 +105,12 @@ function writeWorkloadStorage(state: PersistedState): void {
   }
 }
 
+const STEPS: Array<{ id: "intake" | "review" | "results"; num: string; label: string; desc: string }> = [
+  { id: "intake", num: "01", label: "Describe Workload", desc: "Plain-English AI or preset" },
+  { id: "review", num: "02", label: "Review & Tune", desc: "Verify inferred tokens & SLAs" },
+  { id: "results", num: "03", label: "Savings Audit", desc: "Deterministic breakdown & share" },
+];
+
 export function TokenCutApp() {
   const [plainText, setPlainText] = useState(SAMPLE_PROMPT);
   const rawStored = useSyncExternalStore(
@@ -124,7 +137,7 @@ export function TokenCutApp() {
     return { lines: DEFAULT_WORKLOAD, inferredByLineId: {} };
   }, [rawStored]);
 
-  const [step, setStep] = useState<"review" | "results">("review");
+  const [step, setStep] = useState<"intake" | "review" | "results">("intake");
   const [loadingIntake, setLoadingIntake] = useState(false);
   const [intakeBanner, setIntakeBanner] = useState<{
     tone: "info" | "fallback";
@@ -132,6 +145,10 @@ export function TokenCutApp() {
   } | null>(null);
 
   const summary = useMemo(() => analyzeWorkload(lines), [lines]);
+  const totalRequests = useMemo(
+    () => lines.reduce((sum, l) => sum + l.requestsPerMonth, 0),
+    [lines]
+  );
 
   async function handlePlainEnglishSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -191,117 +208,246 @@ export function TokenCutApp() {
   }
 
   return (
-    <div id="optimizer" className="space-y-8">
-      {/* Plain-English Intake */}
-      <section
-        aria-labelledby="intake-heading"
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
-      >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2
-              id="intake-heading"
-              className="text-lg font-semibold text-slate-900"
-            >
-              1. Describe Your Workload in Plain English (Optional AI Intake)
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-600">
-              Skip token math — describe your setup and review the extracted
-              fields before any cost is calculated.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setStep("review");
-              document
-                .getElementById("review-heading")
-                ?.scrollIntoView({ behavior: "smooth" });
-            }}
-            className="self-start text-xs font-semibold text-emerald-800 underline hover:text-emerald-950"
-          >
-            Skip AI &amp; use manual form
-          </button>
-        </div>
+    <div id="optimizer" className="space-y-6">
+      {/* 3-Step Interactive Stepper */}
+      <nav aria-label="Audit workflow steps">
+        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {STEPS.map((item) => {
+            const isActive = step === item.id;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => setStep(item.id)}
+                  aria-current={isActive ? "step" : undefined}
+                  className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
+                    isActive
+                      ? "border-emerald-600 bg-white shadow-sm ring-2 ring-emerald-600/15"
+                      : "border-slate-200 bg-white/80 hover:border-slate-300 hover:bg-white"
+                  }`}
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold ${
+                      isActive
+                        ? "bg-emerald-700 text-white"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {item.num}
+                  </span>
+                  <div>
+                    <p
+                      className={`text-sm font-semibold ${
+                        isActive ? "text-slate-900" : "text-slate-700"
+                      }`}
+                    >
+                      {item.label}
+                    </p>
+                    <p className="text-xs text-slate-600">{item.desc}</p>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
-        <form onSubmit={handlePlainEnglishSubmit} className="mt-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-600">
-              Try an example:
-            </span>
-            {PRESET_PROMPTS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => setPlainText(preset.text)}
-                className="rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-          <div>
-            <label htmlFor="plain-english-input" className="sr-only">
-              Describe your LLM workloads
-            </label>
-            <textarea
-              id="plain-english-input"
-              rows={3}
-              maxLength={MAX_INTAKE_CHARS}
-              value={plainText}
-              onChange={(e) => setPlainText(e.target.value)}
-              placeholder="e.g. We run a RAG chatbot on Claude Opus (~100k chats/mo, 4k token context) plus an overnight summarizer..."
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600/20"
-            />
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-              <span>
-                {plainText.length} / {MAX_INTAKE_CHARS} characters
+      {/* Step 1: Plain-English Intake */}
+      {step === "intake" && (
+        <section
+          aria-labelledby="intake-heading"
+          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+        >
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
+                Step 1 · Plain-English AI Parser
               </span>
-              <button
-                type="submit"
-                disabled={loadingIntake || plainText.trim().length < 10}
-                className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              <h2
+                id="intake-heading"
+                className="mt-2 text-xl font-bold text-slate-900"
               >
-                {loadingIntake
-                  ? "Extracting structured fields..."
-                  : "Extract Workload Fields"}
-              </button>
+                Describe your LLM workloads in plain English
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Don&apos;t guess token counts by hand. Gemini extracts structured
+                lines and marks any inferred assumptions for your review.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStep("review")}
+              className="self-start rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              Skip AI &amp; edit manually &rarr;
+            </button>
+          </div>
+
+          <form onSubmit={handlePlainEnglishSubmit} className="mt-5 space-y-4">
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Quick sample workloads
+              </span>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {PRESET_PROMPTS.map((preset) => {
+                  const selected = plainText.trim() === preset.text.trim();
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setPlainText(preset.text)}
+                      className={`rounded-xl border p-3 text-left transition-colors ${
+                        selected
+                          ? "border-emerald-600 bg-emerald-50/70"
+                          : "border-slate-200 bg-slate-50/60 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="inline-block rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
+                        {preset.tag}
+                      </span>
+                      <p className="mt-1.5 text-xs font-semibold text-slate-900">
+                        {preset.label}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="plain-english-input"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Your workload description
+              </label>
+              <textarea
+                id="plain-english-input"
+                rows={4}
+                maxLength={MAX_INTAKE_CHARS}
+                value={plainText}
+                onChange={(e) => setPlainText(e.target.value)}
+                placeholder="e.g. We run a RAG chatbot on Claude Opus (~100k chats/mo, 4k token context) plus an overnight summarizer..."
+                className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600/20"
+              />
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-slate-600">
+                  {plainText.length} / {MAX_INTAKE_CHARS} characters · Validated
+                  against schema before math runs
+                </span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setStep("results")}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Preview saved audit ({lines.length} lines)
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loadingIntake || plainText.trim().length < 10}
+                    className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    {loadingIntake
+                      ? "Extracting fields..."
+                      : "Extract Workload Fields →"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+
+          {/* Supported 6-Provider Strip */}
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <p className="text-xs font-medium text-slate-600">
+              Models priced &amp; benchmarked across 6 providers (18 tiers):
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {[
+                "OpenAI (GPT-6.3 / Sol / Luna)",
+                "Anthropic (Opus / Sonnet / Haiku 5.5)",
+                "Google (Gemini 4 Carbon / Hydrogen)",
+                "Mistral (Large 4 / Large 3 / Ministral)",
+                "DeepSeek (V4 Pro / Flash)",
+                "Together AI (Llama 4 & 3.x)",
+              ].map((badge) => (
+                <span
+                  key={badge}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+                >
+                  {badge}
+                </span>
+              ))}
             </div>
           </div>
-        </form>
+        </section>
+      )}
 
-        {intakeBanner && (
-          <div
-            role="status"
-            className={`mt-4 rounded-xl px-4 py-3 text-sm ${
-              intakeBanner.tone === "fallback"
-                ? "border border-amber-300 bg-amber-50 text-amber-950"
-                : "border border-emerald-200 bg-emerald-50 text-emerald-950"
-            }`}
-          >
-            {intakeBanner.text}
+      {/* Step 2: Review & Edit */}
+      {step === "review" && (
+        <div className="space-y-4">
+          {/* Active Workload Snapshot Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-xs">
+            <div className="flex flex-wrap items-center gap-4 text-slate-700">
+              <span>
+                <strong className="text-slate-900">{lines.length}</strong>{" "}
+                workload line(s)
+              </span>
+              <span>
+                <strong className="font-mono text-slate-900">
+                  {totalRequests.toLocaleString("en-US")}
+                </strong>{" "}
+                requests / month
+              </span>
+              <span>
+                Current list estimate:{" "}
+                <strong className="font-mono text-slate-900">
+                  ${Math.round(summary.totalCurrentMonthlyCost).toLocaleString("en-US")}/mo
+                </strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStep("intake")}
+              className="font-semibold text-emerald-800 underline hover:text-emerald-950"
+            >
+              &larr; Back to Plain-English intake
+            </button>
           </div>
-        )}
-      </section>
 
-      {/* Step 2 (Review) or Step 3 (Results) */}
-      {step === "review" ? (
-        <WorkloadEditor
-          lines={lines}
-          inferredByLineId={inferredByLineId}
-          onChangeLines={(nextLines, nextInferred) => {
-            writeWorkloadStorage({
-              lines: nextLines,
-              inferredByLineId: nextInferred,
-            });
-          }}
-          onCalculate={() => {
-            setStep("results");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          onResetSample={handleResetSample}
-        />
-      ) : (
+          {intakeBanner && (
+            <div
+              role="status"
+              className={`rounded-xl px-4 py-3 text-sm ${
+                intakeBanner.tone === "fallback"
+                  ? "border border-amber-300 bg-amber-50 text-amber-950"
+                  : "border border-emerald-200 bg-emerald-50 text-emerald-950"
+              }`}
+            >
+              {intakeBanner.text}
+            </div>
+          )}
+
+          <WorkloadEditor
+            lines={lines}
+            inferredByLineId={inferredByLineId}
+            onChangeLines={(nextLines, nextInferred) => {
+              writeWorkloadStorage({
+                lines: nextLines,
+                inferredByLineId: nextInferred,
+              });
+            }}
+            onCalculate={() => {
+              setStep("results");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onResetSample={handleResetSample}
+          />
+        </div>
+      )}
+
+      {/* Step 3: Results */}
+      {step === "results" && (
         <ResultsView
           summary={summary}
           workload={lines}

@@ -47,6 +47,14 @@ export function LeverChart({ levers, currentMonthlyCost }: LeverChartProps) {
     },
   ];
 
+  const workloadSavings =
+    levers.downgradeSavings +
+    levers.cachingSavings +
+    levers.batchSavings +
+    levers.routingSavings;
+  const remainingBill = Math.max(0, currentMonthlyCost - workloadSavings);
+  const safeTotal = Math.max(1, currentMonthlyCost);
+
   const maxVal = Math.max(
     1,
     ...items.map((item) => item.value),
@@ -56,7 +64,7 @@ export function LeverChart({ levers, currentMonthlyCost }: LeverChartProps) {
   return (
     <section
       aria-labelledby="lever-chart-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
     >
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h3
@@ -65,12 +73,73 @@ export function LeverChart({ levers, currentMonthlyCost }: LeverChartProps) {
         >
           Monthly Savings by Optimization Lever
         </h3>
-        <p className="text-xs text-slate-600">
+        <p className="text-xs font-medium text-slate-600">
           Ordered sequentially — zero double-counting
         </p>
       </div>
 
-      <div className="mt-5 space-y-4">
+      {/* Visual Before vs. After Stacked Comparison */}
+      <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+        <div>
+          <div className="mb-1 flex items-center justify-between text-xs font-medium text-slate-700">
+            <span>Current Monthly Bill (List Rates)</span>
+            <span className="font-mono font-semibold text-slate-900">
+              {formatUsd(currentMonthlyCost)}
+            </span>
+          </div>
+          <div className="h-4 w-full overflow-hidden rounded-full bg-slate-300">
+            <div className="h-full w-full bg-slate-700" />
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-1 flex items-center justify-between text-xs font-medium text-slate-700">
+            <span>Optimised Spend + Stacked Savings Levers</span>
+            <span className="font-mono font-semibold text-emerald-800">
+              {formatUsd(remainingBill)} remaining · {formatUsd(workloadSavings)}{" "}
+              saved
+            </span>
+          </div>
+          <div className="flex h-4 w-full overflow-hidden rounded-full bg-slate-200">
+            <div
+              className="h-full bg-slate-900 transition-all duration-300"
+              style={{ width: `${(remainingBill / safeTotal) * 100}%` }}
+              title={`Remaining spend: ${formatUsd(remainingBill)}`}
+            />
+            <div
+              className="h-full bg-emerald-600 transition-all duration-300"
+              style={{
+                width: `${(levers.downgradeSavings / safeTotal) * 100}%`,
+              }}
+              title={`Downgrade: ${formatUsd(levers.downgradeSavings)}`}
+            />
+            <div
+              className="h-full bg-teal-500 transition-all duration-300"
+              style={{
+                width: `${(levers.cachingSavings / safeTotal) * 100}%`,
+              }}
+              title={`Prompt caching: ${formatUsd(levers.cachingSavings)}`}
+            />
+            <div
+              className="h-full bg-cyan-500 transition-all duration-300"
+              style={{
+                width: `${(levers.batchSavings / safeTotal) * 100}%`,
+              }}
+              title={`Batch pricing: ${formatUsd(levers.batchSavings)}`}
+            />
+            <div
+              className="h-full bg-sky-500 transition-all duration-300"
+              style={{
+                width: `${(levers.routingSavings / safeTotal) * 100}%`,
+              }}
+              title={`Routing: ${formatUsd(levers.routingSavings)}`}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Individual Lever Bars */}
+      <div className="mt-6 space-y-4">
         {items.map((item) => {
           const pct = Math.min(100, Math.round((item.value / maxVal) * 100));
           const shareOfBill =
@@ -80,12 +149,16 @@ export function LeverChart({ levers, currentMonthlyCost }: LeverChartProps) {
           return (
             <div key={item.label} className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-2 text-sm">
-                <div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-block h-2.5 w-2.5 rounded-full ${item.colorClass}`}
+                    aria-hidden="true"
+                  />
                   <span className="font-medium text-slate-900">
                     {item.label}
                   </span>
-                  <span className="ml-2 text-xs text-slate-600">
-                    {item.sublabel}
+                  <span className="hidden text-xs text-slate-600 sm:inline">
+                    — {item.sublabel}
                   </span>
                 </div>
                 <div className="font-mono text-sm font-semibold text-slate-900 whitespace-nowrap">
@@ -96,7 +169,7 @@ export function LeverChart({ levers, currentMonthlyCost }: LeverChartProps) {
                 </div>
               </div>
               <div
-                className="h-3 w-full overflow-hidden rounded-full bg-slate-100"
+                className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
                 role="progressbar"
                 aria-label={item.label}
                 aria-valuenow={Math.round(item.value)}

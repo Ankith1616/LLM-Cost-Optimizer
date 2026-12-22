@@ -26,46 +26,61 @@ const FAQS = [
 export default function Home() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-800 bg-slate-950 text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 font-mono text-sm font-bold text-white">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 font-mono text-sm font-bold text-slate-950">
               TC
             </span>
             <div>
-              <span className="text-base font-bold tracking-tight text-slate-900">
+              <span className="text-base font-bold tracking-tight text-white">
                 TokenCut
               </span>
-              <span className="ml-2 text-xs font-medium text-slate-600">
+              <span className="ml-2 text-xs font-medium text-slate-300">
                 by Meterline
               </span>
             </div>
           </div>
           <a
             href="#optimizer"
-            className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+            className="rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
           >
             Audit My LLM Spend
           </a>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
-        {/* Hero */}
-        <section className="mb-10 max-w-3xl">
-          <p className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
-            6 providers · 18 current models · Zero login required
-          </p>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Cut your LLM API bill without sacrificing quality.
-          </h1>
-          <p className="mt-3 text-base leading-relaxed text-slate-700 sm:text-lg">
-            Describe your workloads in plain English or fill the form. See model
-            downgrades, caching, batch, and routing savings in seconds.
-          </p>
-        </section>
+      {/* Dark Launch Hero Band */}
+      <section className="border-b border-slate-800 bg-gradient-to-b from-slate-950 to-slate-900 text-white">
+        <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
+          <div className="max-w-3xl">
+            <p className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-950/80 px-3 py-1 text-xs font-semibold text-emerald-300">
+              6 providers · 18 current models · Zero login required
+            </p>
+            <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              Cut your LLM API bill without sacrificing quality.
+            </h1>
+            <p className="mt-3 text-base leading-relaxed text-slate-300 sm:text-lg">
+              Describe your workloads in plain English or fill the form. See
+              model downgrades, caching, batch, and routing savings in seconds.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3 text-xs text-slate-300">
+              <span className="rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-1.5">
+                Deterministic math (AI kept out of pricing)
+              </span>
+              <span className="rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-1.5">
+                Zero double-counting across levers
+              </span>
+              <span className="rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-1.5">
+                Shareable PII-stripped /r/[id] cards
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        {/* Interactive Optimizer */}
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        {/* Interactive 3-Step Optimizer */}
         <TokenCutApp />
 
         {/* Mocked Social Proof Block (explicitly labeled as mocked) */}
